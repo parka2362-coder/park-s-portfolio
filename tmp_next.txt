@@ -1,0 +1,61 @@
+export default App;
+import { useEffect, useRef, useState } from 'react';
+import './App.css';
+
+function App() {
+  // Simple in-app routing between '/' and '/next'
+  const [route, setRoute] = useState(() => window.location.pathname || '/');
+  useEffect(() => {
+    const onPop = () => setRoute(window.location.pathname || '/');
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  // Transition layer that simulates scroll-like motion between pages
+  const [isTransitioning, setIsTransitioning] = useState(false);
+  const [transitionDir, setTransitionDir] = useState('forward'); // 'forward' | 'back'
+  const [transitionActive, setTransitionActive] = useState(false); // toggles CSS transform
+
+  const titleRef = useRef(null);
+  const [pos, setPos] = useState({ x: 0, y: 0 });
+  const [phase, setPhase] = useState('free'); // 'free' | 'merging' | 'burst'
+  const [isHover, setIsHover] = useState(false);
+  const [glowSpeed, setGlowSpeed] = useState('fast'); // 'fast' | 'slow'
+  // Cursor color control via CSS variable --cursor (h s l)
+  const DEFAULT_CURSOR = '190 100% 60%';
+  const rootRef = useRef(null);
+  const colorTweenRef = useRef({
+    raf: 0,
+    start: 0,
+    duration: 1400, // ms per transition while hovering
+    hover: false,
+    from: { h: 190, s: 100, l: 60 },
+    to: { h: 190, s: 100, l: 60 },
+    current: { h: 190, s: 100, l: 60 },
+  });
+  const scrollLockedRef = useRef(true);
+  const [showScrollButton, setShowScrollButton] = useState(true);
+  // Only used on home route; next page is a simple static page
+  const lockTopBoundaryRef = useRef(null);
+  const correctingRef = useRef(false);
+  // Dynamic trail density based on cursor speed
+  const MIN_TRAIL = 24;
+  const MAX_TRAIL = 72;
+  const [trailCount, setTrailCount] = useState(28);
+  const trailCountRef = useRef(trailCount);
+  const trailRefs = useRef([]);
+  const trailPositions = useRef(Array.from({ length: 28 }, () => ({ x: 0, y: 0 })));
+  const rafRef = useRef(0);
+  const posRef = useRef(pos);
+  const phaseRef = useRef(phase);
+  const trailVisibleRef = useRef(true);
+  const lastMoveRef = useRef(null);
+  const speedEmaRef = useRef(0);
+  const lastCountUpdateRef = useRef(0);
+
+  useEffect(() => {
+    trailCountRef.current = trailCount;
+  }, [trailCount]);
+
+  useEffect(() => {
+    const cx = window.innerWidth / 2;

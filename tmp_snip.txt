@@ -1,0 +1,12 @@
+    <section className="app-fullscreen next-page">
+      <button type="button" className="back-button" onClick={handleGoBack}>
+        이전 페이지로 돌아가기
+      </button>
+    </section>
+  );
+
+  // Root with route class for cursor behavior
+  const rootClass = `app-root ${route === '/' ? 'home' : 'next'}`;
+
+  return (
+    <div

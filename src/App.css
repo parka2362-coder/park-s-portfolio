@@ -2,6 +2,529 @@
   text-align: center;
 }
 
+/* Root wrapper covering multiple sections */
+.app-root {
+  background: #000;
+  color: #fff;
+  /* Default cursor accent color (teal/cyan-like) */
+  --cursor: 190 100% 60%;
+}
+
+.app-root.home { cursor: none; }
+.app-root.next { cursor: default; }
+.app-root.project { background: #ffffff; color: #000000; cursor: default; overflow-x: hidden; }
+.project-page { overflow-x: hidden; }
+.app-root.project .project-page { background: #ffffff; color: #000000; }
+
+/* Full-screen black background with centered white title */
+.app-fullscreen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  background: #000;
+  color: #fff;
+}
+
+.section {
+  min-height: 100vh;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Glow title effect on hover */
+.glow-title {
+  font-size: clamp(32px, 6vw, 60px);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  margin: 0;
+  color: #ffffff;
+  transition:
+    text-shadow 450ms cubic-bezier(.2,.7,.2,1),
+    color 300ms ease,
+    transform 380ms cubic-bezier(.2,.7,.2,1),
+    filter 450ms cubic-bezier(.2,.7,.2,1);
+  will-change: text-shadow, transform, filter;
+  position: relative;
+  z-index: 3;
+  text-align: center;
+  line-height: 1.08;
+  filter: saturate(1) brightness(1);
+}
+
+/* JS-controlled glow state for smoother in/out */
+.glow-title.hovering {
+  color: #ffffff;
+  text-shadow:
+    0 0 6px rgba(255,255,255,0.9),
+    0 0 12px hsla(var(--cursor) / 0.65),
+    0 0 26px hsla(var(--cursor) / 0.55),
+    0 0 48px hsla(var(--cursor) / 0.45);
+  filter: saturate(1.08) brightness(1.08);
+}
+
+/* Additional boost + glow overlay while hovering */
+/* (kept for structure; merged above) */
+
+.glow-title::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(180px at var(--mx, 50%) var(--my, 50%),
+      hsla(var(--cursor) / 0.65),
+      hsla(var(--cursor) / 0) 60%);
+  filter: blur(22px);
+  opacity: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  transition: opacity 450ms cubic-bezier(.2,.7,.2,1);
+  transform: scale(1);
+  will-change: transform, opacity;
+}
+
+.glow-title.hovering::after { opacity: 1; }
+
+@keyframes overlay-pulse {
+  0%, 100% { transform: scale(0.96); }
+  50% { transform: scale(1.08); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .glow-title.hovering::after {
+    animation: overlay-pulse 2s ease-in-out infinite;
+  }
+}
+
+/* Subtle breathing for the title glow (filter-only to avoid layout shifts) */
+@keyframes title-breathe {
+  0%, 100% { filter: saturate(1.04) brightness(1.04); }
+  50% { filter: saturate(1.12) brightness(1.10); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .glow-title.hovering {
+    animation: title-breathe 3.4s ease-in-out infinite;
+  }
+}
+
+/* Speed-controlled glow transitions */
+.glow-title.fast {
+  transition:
+    text-shadow 320ms cubic-bezier(.2,.7,.2,1),
+    color 220ms ease,
+    transform 300ms cubic-bezier(.2,.7,.2,1),
+    filter 320ms cubic-bezier(.2,.7,.2,1);
+}
+
+.glow-title.slow {
+  transition:
+    text-shadow 1000ms cubic-bezier(.2,.7,.2,1),
+    color 1000ms ease,
+    transform 1000ms cubic-bezier(.2,.7,.2,1),
+    filter 1000ms cubic-bezier(.2,.7,.2,1);
+}
+
+.glow-title.fast::after {
+  transition: opacity 320ms cubic-bezier(.2,.7,.2,1);
+}
+
+.glow-title.slow::after {
+  transition: opacity 1000ms cubic-bezier(.2,.7,.2,1);
+}
+
+@keyframes glow-pulse {
+  0%, 100% {
+    text-shadow:
+      0 0 4px #ffffff,
+      0 0 10px #7df9ff,
+      0 0 20px #7df9ff,
+      0 0 35px #00e5ff;
+  }
+  50% {
+    text-shadow:
+      0 0 8px #ffffff,
+      0 0 18px #7df9ff,
+      0 0 36px #7df9ff,
+      0 0 60px #00e5ff;
+  }
+}
+
+/* Smooth, no pulsing by default; remove to avoid abrupt stop */
+
+/* Custom glowing cursor sphere */
+.cursor-sphere {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%,
+      rgba(255, 255, 255, 1) 0%,
+      hsla(var(--cursor) / 0.95) 40%,
+      hsla(var(--cursor) / 0.7) 60%,
+      hsla(var(--cursor) / 0) 100%);
+  box-shadow:
+    0 0 10px rgba(255, 255, 255, 0.9),
+    0 0 20px hsla(var(--cursor) / 0.85),
+    0 0 40px hsla(var(--cursor) / 0.8);
+  mix-blend-mode: screen;
+  transform: translate3d(-9999px, -9999px, 0);
+  transition: opacity 220ms ease, box-shadow 220ms ease, filter 220ms ease;
+  z-index: 10;
+}
+
+.cursor-sphere.merge {
+  opacity: 0;
+  box-shadow:
+    0 0 6px rgba(125, 249, 255, 0.7),
+    0 0 16px rgba(0, 229, 255, 0.6);
+}
+
+/* Floating V-shaped scroll button */
+.scroll-button {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  width: 64px;
+  height: 64px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  z-index: 5;
+  animation: floatY 3.2s ease-in-out infinite;
+}
+
+/* On home route, hide OS cursor even over the button */
+.app-root.home .scroll-button,
+.app-root.home .scroll-button:hover,
+.app-root.home .scroll-button:focus,
+.app-root.home .scroll-button:active { cursor: none; }
+
+.scroll-button .arrow-v { color: #a6a6a6; }
+.scroll-button .arrow-v path { stroke: currentColor; }
+
+.scroll-button:hover .arrow-v,
+.scroll-button:focus-visible .arrow-v { color: #d0d0d0; }
+
+@keyframes floatY {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(-8px); }
+}
+
+/* Fullscreen canvas for the glowing line */
+.cursor-canvas {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  mix-blend-mode: screen;
+}
+
+/* Back button styles consolidated later */
+
+/* Ghost trail dots following the cursor */
+.cursor-trail {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%,
+      rgba(255, 255, 255, 0.8) 0%,
+      hsla(var(--cursor) / 0.65) 40%,
+      hsla(var(--cursor) / 0.4) 60%,
+      hsla(var(--cursor) / 0) 80%);
+  box-shadow:
+    0 0 8px rgba(255, 255, 255, 0.8),
+    0 0 14px hsla(var(--cursor) / 0.65),
+    0 0 26px hsla(var(--cursor) / 0.5);
+  mix-blend-mode: screen;
+  filter: blur(4px);
+  z-index: 9;
+}
+
+/* Route transition overlay simulating scroll between pages */
+.route-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.route-stack {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 200vh; /* two pages stacked vertically */
+  transform: translateY(0);
+  transition: transform 700ms cubic-bezier(.2,.7,.2,1);
+  will-change: transform;
+}
+
+.route-stack.forward { transform: translateY(0); }
+.route-stack.forward.active { transform: translateY(-100vh); }
+
+.route-stack.back { transform: translateY(-100vh); }
+.route-stack.back.active { transform: translateY(0); }
+
+.route-page {
+  width: 100%;
+  height: 100vh;
+}
+
+.next-page {
+  display: flex;
+  align-items: flex-start; /* top align content */
+  justify-content: center; /* horizontal center */
+  padding-top: 50px; /* index title 50px from top */
+}
+
+/* Project detail page layout */
+.project-page {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 50px;
+}
+
+.project-content { width: min(720px, 92vw); color: inherit; }
+.project-title { font-size: clamp(28px, 5vw, 48px); margin: 0 0 16px; font-weight: 800; color: #000000; }
+.project-desc { font-size: clamp(14px, 2.2vw, 18px); line-height: 1.6; color: #111111; margin: 0; }
+.project-image { display: block; width: 100%; height: auto; border: 0; }
+
+/* Project 01: image-only detail */
+.project-page.slug-01 { align-items: stretch; justify-content: stretch; padding-top: 0; height: auto; min-height: 100vh; }
+.project-page.slug-01 .project-content {
+  width: 100vw;
+  margin: 0;
+  padding: 0;
+}
+.project-page.slug-01 .project-image {
+  display: block;
+  width: 100vw;
+  height: auto;
+  margin: 0;
+}
+.project-page.slug-01 .project-title,
+.project-page.slug-01 .project-desc { display: none; }
+
+/* Project page back button (dark icon for white bg) */
+.app-root.project .back-button { color: #202020; }
+.app-root.project .back-button::before {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 56 56' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M36 12 L20 28 L36 44' fill='none' stroke='%23202020' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.app-root.project .back-button:hover,
+.app-root.project .back-button:focus-visible { background: rgba(0,0,0,0.06); }
+.app-root.project .back-button:hover::before,
+.app-root.project .back-button:focus-visible::before {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 56 56' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M36 12 L20 28 L36 44' fill='none' stroke='%23000000' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+/* Hide scrollbars globally while preserving scroll functionality */
+html, body { -ms-overflow-style: none; scrollbar-width: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar { width: 0; height: 0; }
+
+/* While any overlay is animating */
+/* Keep content visible during project transition so it appears immediately */
+
+/* Project transition overlay */
+.project-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  overflow: hidden;
+}
+.project-band {
+  position: absolute;
+  left: 0;
+  width: 100vw;
+  background: #ffffff;
+  top: var(--band-top, 0);
+  height: var(--band-height, 0);
+  transition: top 450ms cubic-bezier(.2,.7,.2,1), height 450ms cubic-bezier(.2,.7,.2,1);
+  will-change: top, height;
+  overflow: hidden;
+  color: #000;
+}
+.project-band.active { top: 0; height: 100vh; }
+
+.project-band-content {
+  width: min(720px, 92vw);
+  margin: 0 auto;
+  padding-top: 50px;
+}
+
+/* Overlay: for project 01, show image and hide texts */
+.project-band.slug-01 .project-band-content { width: 100vw; height: 100%; margin: 0; padding-top: 0; }
+.project-band.slug-01 .project-title,
+.project-band.slug-01 .project-desc { display: none; }
+
+/* New reveal overlay that shows next page through expanding clip */
+.project-reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  clip-path: inset(var(--clip-top, 0) 0 var(--clip-bottom, 100vh) 0);
+  transition: clip-path 450ms cubic-bezier(.2,.7,.2,1);
+  will-change: clip-path;
+}
+.project-reveal.active { clip-path: inset(0 0 0 0); }
+
+.project-reveal-content {
+  width: 100vw;
+  min-height: 100vh;
+  background: #ffffff;
+  color: #000000;
+}
+.project-reveal-content .project-image { display: block; width: 100vw; height: auto; margin: 0; }
+
+/* Hide legacy band box (logic now uses reveal) */
+.project-band { display: none; }
+.project-reveal-content .project-title, .project-reveal-content .project-desc { display: none; }
+
+/* INDEX page layout */
+.index-page { width: min(720px, 92vw); text-align: center; display: flex; flex-direction: column; align-items: center; --index-letter-spacing: 0.1em; }
+
+.index-title {
+  font-size: clamp(36px, 5.2vw, 56px); /* 2/3 of previous */
+  font-weight: 800;
+  letter-spacing: 0; /* per-letter spacing via .index-char margin */
+  text-align: center;
+  margin: 0;
+  color: #ffffff;
+}
+
+/* Per-letter spacing control for index title */
+.index-title .index-char {
+  display: inline-block;
+  margin-right: var(--char-space, var(--index-letter-spacing, 0.1em));
+}
+.index-title .index-char:last-child { margin-right: 0; }
+
+.flow-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  align-items: stretch; /* make children stretch full width */
+  width: 100vw; /* full-bleed */
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
+  margin-top: calc(clamp(24px, 10vh, 120px) + 100px);
+}
+
+.flow-item {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: clamp(25px, 2.4vh, 24px) 0; /* equal gap to line above and below */
+  text-align: center;
+  color: #eaeaea;
+  font-size: clamp(10px, 2vw, 20px); /* 50% size */
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  background: transparent;
+  border: 0; /* remove in-box borders */
+  border-radius: 0;
+  outline: none;
+  cursor: pointer;
+  transition: color 180ms ease;
+  box-shadow: none;
+  will-change: color;
+  overflow: hidden; /* contain hover fill */
+}
+.flow-item:first-child { /* no top divider on first */ }
+
+/* Full-bleed separators spanning the viewport width */
+.flow-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: none;
+  width: 100%; /* full width of item (now 100vw) */
+  height: 2px; /* slightly thicker */
+  background: #ffffff; /* white line */
+  pointer-events: none;
+  z-index: 2;
+}
+.flow-item:first-child::before { content: none; }
+
+.flow-item::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(255,255,255,1), rgba(255,255,255,1));
+  transform: scaleY(0);
+  transform-origin: top center;
+  transition: transform 450ms cubic-bezier(.2,.7,.2,1);
+  z-index: 1;
+}
+
+.flow-item:hover,
+.flow-item:focus-visible { color: #000000; }
+
+.flow-item:hover::after,
+.flow-item:focus-visible::after { transform: scaleY(1); }
+
+/* Text-only menu; no floating motion */
+@keyframes flowX {}
+.flow-item { animation: none; }
+
+/* Hover marquee label */
+.flow-static { position: relative; z-index: 3; transition: opacity 220ms ease; }
+.flow-item:hover .flow-static { opacity: 0; }
+
+.flow-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 220ms ease;
+  pointer-events: none;
+}
+.flow-item:hover .flow-label { opacity: 1; }
+
+.flow-track {
+  display: inline-flex;
+  gap: 250px; /* spacing between repeated labels */
+  white-space: nowrap;
+  will-change: transform;
+  min-width: 200%; /* ensure continuous fill across viewport */
+  animation: marquee 20s linear infinite; /* slower speed */
+  animation-play-state: paused;
+}
+.flow-item:hover .flow-track { animation-play-state: running; }
+
+@keyframes marquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.black-nav {
+  display: flex;
+  background: black;
+  width: 100%;
+  color: white;
+  padding-left: 30px;
+}
+
 .App-logo {
   height: 40vmin;
   pointer-events: none;
@@ -9,7 +532,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .App-logo {
-    animation: App-logo-spin infinite 20s linear;
+    animation: App-logo-spin infinite 3s linear;
   }
 }
 
@@ -36,3 +559,97 @@
     transform: rotate(360deg);
   }
 }
+
+/* --- Overrides: icon-only back button and transition stability --- */
+.back-button {
+  position: fixed;
+  right: 24px;
+  top: 24px;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #e0e0e0;
+  cursor: pointer;
+  z-index: 1001;
+  display: grid;
+  place-items: center;
+  transition: color 180ms ease, background 180ms ease;
+  font-size: 0; /* hide any text inside */
+}
+
+.back-button::before {
+  content: '';
+  width: 28px;
+  height: 28px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  /* chevron-left icon */
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 56 56' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M36 12 L20 28 L36 44' fill='none' stroke='%23e0e0e0' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+.back-button:hover,
+.back-button:focus-visible {
+  color: #ffffff;
+  background: rgba(255,255,255,0.06);
+}
+
+.back-button:hover::before,
+.back-button:focus-visible::before {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 56 56' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M36 12 L20 28 L36 44' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+/* Hide underlying page content while animating; keep overlay visible */
+.app-root.transitioning > .app-fullscreen { visibility: hidden; }
+.app-root.transitioning .back-button { display: none; }
+
+/* ===== Custom Right-side Scrollbar (Project pages) ===== */
+.scrollbar {
+  position: fixed;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 6px; /* ~70% of previous thickness */
+  height: 70vh;
+  z-index: 1000;
+  opacity: 0;
+  pointer-events: auto; /* capture hover even when hidden */
+  transition: opacity 600ms ease-in-out;
+  will-change: opacity;
+}
+.scrollbar.visible { opacity: 1; }
+.scrollbar.hidden { opacity: 0; }
+
+.scrollbar-track {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.08); /* default */
+  overflow: hidden;
+}
+
+.scrollbar-thumb {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 40px; /* min, JS will override */
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35); /* default */
+  transform: translateY(0);
+  transition: background 180ms ease;
+}
+
+.scrollbar:hover .scrollbar-thumb { background: rgba(0, 0, 0, 0.5); }
+
+/* On dark backgrounds (home/next) use light colors, but scrollbar is hidden there by default */
+/* Project pages: white, semi-transparent UI */
+.app-root.project .scrollbar-track { background: rgba(255,255,255,0.18); }
+.app-root.project .scrollbar-thumb { background: rgba(255,255,255,0.64); }
+.app-root.project .scrollbar:hover .scrollbar-thumb { background: rgba(255,255,255,0.82); }
+
+/* Hide during project transition overlay to avoid mismatch */
+.app-root.transitioning-project .scrollbar { opacity: 0; pointer-events: none; }

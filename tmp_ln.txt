@@ -1,0 +1,509 @@
+﻿1	import { useEffect, useRef, useState } from 'react';
+2	import './App.css';
+3	
+4	function App() {
+5	  // Simple in-app routing between '/' and '/next'
+6	  const [route, setRoute] = useState(() => window.location.pathname || '/');
+7	  useEffect(() => {
+8	    const onPop = () => setRoute(window.location.pathname || '/');
+9	    window.addEventListener('popstate', onPop);
+10	    return () => window.removeEventListener('popstate', onPop);
+11	  }, []);
+12	
+13	  // Transition layer that simulates scroll-like motion between pages
+14	  const [isTransitioning, setIsTransitioning] = useState(false);
+15	  const [transitionDir, setTransitionDir] = useState('forward'); // 'forward' | 'back'
+16	  const [transitionActive, setTransitionActive] = useState(false); // toggles CSS transform
+17	
+18	  const titleRef = useRef(null);
+19	  const [pos, setPos] = useState({ x: 0, y: 0 });
+20	  const [phase, setPhase] = useState('free'); // 'free' | 'merging' | 'burst'
+21	  const [isHover, setIsHover] = useState(false);
+22	  const [glowSpeed, setGlowSpeed] = useState('fast'); // 'fast' | 'slow'
+23	  // Cursor color control via CSS variable --cursor (h s l)
+24	  const DEFAULT_CURSOR = '190 100% 60%';
+25	  const rootRef = useRef(null);
+26	  const colorTweenRef = useRef({
+27	    raf: 0,
+28	    start: 0,
+29	    duration: 1400, // ms per transition while hovering
+30	    hover: false,
+31	    from: { h: 190, s: 100, l: 60 },
+32	    to: { h: 190, s: 100, l: 60 },
+33	    current: { h: 190, s: 100, l: 60 },
+34	  });
+35	  const scrollLockedRef = useRef(true);
+36	  const [showScrollButton, setShowScrollButton] = useState(true);
+37	  // Only used on home route; next page is a simple static page
+38	  const lockTopBoundaryRef = useRef(null);
+39	  const correctingRef = useRef(false);
+40	  // Dynamic trail density based on cursor speed
+41	  const MIN_TRAIL = 24;
+42	  const MAX_TRAIL = 72;
+43	  const [trailCount, setTrailCount] = useState(28);
+44	  const trailCountRef = useRef(trailCount);
+45	  const trailRefs = useRef([]);
+46	  const trailPositions = useRef(Array.from({ length: 28 }, () => ({ x: 0, y: 0 })));
+47	  const rafRef = useRef(0);
+48	  const posRef = useRef(pos);
+49	  const phaseRef = useRef(phase);
+50	  const trailVisibleRef = useRef(true);
+51	  const lastMoveRef = useRef(null);
+52	  const speedEmaRef = useRef(0);
+53	  const lastCountUpdateRef = useRef(0);
+54	
+55	  useEffect(() => {
+56	    trailCountRef.current = trailCount;
+57	  }, [trailCount]);
+58	
+59	  useEffect(() => {
+60	    const cx = window.innerWidth / 2;
+61	    const cy = window.innerHeight / 2;
+62	    setPos({ x: cx, y: cy });
+63	    // Reset all trail points to center with current count
+64	    trailPositions.current = Array.from({ length: trailCountRef.current }, () => ({ x: cx, y: cy }));
+65	
+66	    // Start RAF loop for trailing ghosts
+67	    const step = () => {
+68	      const target = posRef.current; // main sphere target
+69	      const arr = trailPositions.current;
+70	
+71	      for (let i = 0; i < arr.length; i++) {
+72	        const prev = i === 0 ? target : arr[i - 1];
+73	        const p = arr[i];
+74	        const total = arr.length || 1;
+75	        const t = total > 1 ? i / (total - 1) : 0; // 0..1
+76	        const follow = Math.max(0.2, 0.42 - (0.42 - 0.2) * t); // distribute evenly across count
+77	        p.x += (prev.x - p.x) * follow;
+78	        p.y += (prev.y - p.y) * follow;
+79	
+80	        const el = trailRefs.current[i];
+81	        if (el) {
+82	          const baseSize = 14;
+83	          const offset = baseSize / 2;
+84	          const depth = total > 1 ? i / (total - 1) : 0;
+85	          const fade = 0.95 * (1 - Math.pow(depth, 0.82));
+86	          const ph = phaseRef.current;
+87	          const mergeScale = ph === 'merging' ? 0.01 : ph === 'burst' ? 0.25 : 1;
+88	          const scale = mergeScale * (0.85 - depth * 0.6);
+89	          el.style.transform = `translate3d(${p.x - offset}px, ${p.y - offset}px, 0) scale(${scale})`;
+90	          const visible = trailVisibleRef.current ? 1 : 0;
+91	          el.style.opacity = String(visible * fade * (ph === 'merging' ? 0.5 : 1));
+92	        }
+93	      }
+94	
+95	      rafRef.current = requestAnimationFrame(step);
+96	    };
+97	    rafRef.current = requestAnimationFrame(step);
+98	
+99	    return () => cancelAnimationFrame(rafRef.current);
+100	  }, []);
+101	
+102	  // Lock native scrolling on the home route only
+103	  useEffect(() => {
+104	    if (route !== '/') return;
+105	    scrollLockedRef.current = true;
+106	    const prevent = (e) => {
+107	      if (scrollLockedRef.current) {
+108	        e.preventDefault();
+109	        return false;
+110	      }
+111	    };
+112	    const onKey = (e) => {
+113	      if (!scrollLockedRef.current) return;
+114	      const keys = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '];
+115	      if (keys.includes(e.key)) {
+116	        e.preventDefault();
+117	      }
+118	    };
+119	    document.documentElement.style.overflow = 'hidden';
+120	    document.body.style.overflow = 'hidden';
+121	    window.addEventListener('wheel', prevent, { passive: false });
+122	    window.addEventListener('touchmove', prevent, { passive: false });
+123	    window.addEventListener('keydown', onKey, { passive: false });
+124	    return () => {
+125	      window.removeEventListener('wheel', prevent);
+126	      window.removeEventListener('touchmove', prevent);
+127	      window.removeEventListener('keydown', onKey);
+128	      document.documentElement.style.overflow = '';
+129	      document.body.style.overflow = '';
+130	    };
+131	  }, [route]);
+132	  // No native scroll sections anymore; next page is a new route.
+133	
+134	  useEffect(() => {
+135	    posRef.current = pos;
+136	  }, [pos]);
+137	
+138	  useEffect(() => {
+139	    phaseRef.current = phase;
+140	  }, [phase]);
+141	
+142	  // Helpers for HSL tweening
+143	  const formatHsl = ({ h, s, l }) => `${Math.round((h % 360 + 360) % 360)} ${Math.round(s)}% ${Math.round(l)}%`;
+144	  const parseHsl = (str) => {
+145	    const [h, s, l] = String(str).split(/\s+/);
+146	    return { h: parseFloat(h) || 0, s: parseFloat(s) || 0, l: parseFloat(l) || 0 };
+147	  };
+148	  const easeInOut = (t) => t * t * (3 - 2 * t); // smoothstep
+149	  const lerp = (a, b, t) => a + (b - a) * t;
+150	  const lerpHue = (a, b, t) => {
+151	    let d = ((b - a + 540) % 360) - 180; // shortest path
+152	    return (a + d * t + 360) % 360;
+153	  };
+154	  const setCursorVar = (hslObj) => {
+155	    const el = rootRef.current;
+156	    if (el) el.style.setProperty('--cursor', formatHsl(hslObj));
+157	  };
+158	
+159	  // Initialize CSS var to default on mount
+160	  useEffect(() => {
+161	    setCursorVar(parseHsl(DEFAULT_CURSOR));
+162	    colorTweenRef.current.from = parseHsl(DEFAULT_CURSOR);
+163	    colorTweenRef.current.to = parseHsl(DEFAULT_CURSOR);
+164	    colorTweenRef.current.current = parseHsl(DEFAULT_CURSOR);
+165	    return () => {
+166	      if (colorTweenRef.current.raf) cancelAnimationFrame(colorTweenRef.current.raf);
+167	    };
+168	  }, []);
+169	
+170	  // Start/stop smooth color tweening on hover
+171	  const randomTarget = () => ({
+172	    h: Math.floor(Math.random() * 360),
+173	    s: 88 + Math.floor(Math.random() * 12),
+174	    l: 52 + Math.floor(Math.random() * 12),
+175	  });
+176	
+177	  useEffect(() => {
+178	    const tween = colorTweenRef.current;
+179	    const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+180	
+181	    const step = () => {
+182	      const now = nowMs();
+183	      let t = (now - tween.start) / tween.duration;
+184	      if (t >= 1) {
+185	        // Snap to target, then decide next
+186	        tween.current = tween.to;
+187	        setCursorVar(tween.current);
+188	        if (tween.hover) {
+189	          tween.from = tween.current;
+190	          tween.to = randomTarget();
+191	          tween.start = now;
+192	          // keep duration constant while hovering
+193	          tween.duration = 1400;
+194	        } else {
+195	          // Finished easing back to default; stop
+196	          tween.raf = 0;
+197	          return;
+198	        }
+199	      } else {
+200	        const c = {
+201	          h: lerpHue(tween.from.h, tween.to.h, easeInOut(t)),
+202	          s: lerp(tween.from.s, tween.to.s, easeInOut(t)),
+203	          l: lerp(tween.from.l, tween.to.l, easeInOut(t)),
+204	        };
+205	        tween.current = c;
+206	        setCursorVar(c);
+207	      }
+208	      tween.raf = requestAnimationFrame(step);
+209	    };
+210	
+211	    if (isHover) {
+212	      // Begin continuous color morphing between random targets
+213	      tween.hover = true;
+214	      // Seed a fresh random start color on every hover enter
+215	      const startColor = randomTarget();
+216	      tween.current = startColor;
+217	      setCursorVar(startColor);
+218	      tween.from = startColor;
+219	      tween.to = randomTarget();
+220	      tween.start = nowMs();
+221	      tween.duration = 1400; // match perceived speed, but smoothly tween
+222	      if (!tween.raf) tween.raf = requestAnimationFrame(step);
+223	    } else {
+224	      // Ease back to default and stop
+225	      tween.hover = false;
+226	      tween.from = tween.current || parseHsl(DEFAULT_CURSOR);
+227	      tween.to = parseHsl(DEFAULT_CURSOR);
+228	      tween.start = nowMs();
+229	      tween.duration = 1200; // gentle return
+230	      if (!tween.raf) tween.raf = requestAnimationFrame(step);
+231	    }
+232	
+233	    return () => {
+234	      // no-op; cleanup handled on unmount
+235	    };
+236	  }, [isHover]);
+237	
+238	  const computeExitPoint = (rect, cx, cy, x, y) => {
+239	    const dx = x - cx;
+240	    const dy = y - cy;
+241	    const left = rect.left;
+242	    const right = rect.right;
+243	    const top = rect.top;
+244	    const bottom = rect.bottom;
+245	
+246	    const tToRight = dx > 0 ? (right - cx) / dx : Infinity;
+247	    const tToLeft = dx < 0 ? (left - cx) / dx : Infinity;
+248	    const tToBottom = dy > 0 ? (bottom - cy) / dy : Infinity;
+249	    const tToTop = dy < 0 ? (top - cy) / dy : Infinity;
+250	
+251	    const t = Math.min(tToRight, tToLeft, tToBottom, tToTop);
+252	    const ex = cx + dx * t;
+253	    const ey = cy + dy * t;
+254	    return { x: ex, y: ey };
+255	  };
+256	
+257	  const handleMove = (e) => {
+258	    if (phase !== 'merging') {
+259	      setPos({ x: e.clientX, y: e.clientY });
+260	    }
+261	
+262	    // If we just left hover and move now, re-enable trail and reset its positions
+263	    if (!isHover && !trailVisibleRef.current && phaseRef.current !== 'merging') {
+264	      trailPositions.current = trailPositions.current.map(() => ({ x: e.clientX, y: e.clientY }));
+265	      trailVisibleRef.current = true;
+266	    }
+267	
+268	    if (titleRef.current) {
+269	      const rect = titleRef.current.getBoundingClientRect();
+270	      const mx = e.clientX - rect.left;
+271	      const my = e.clientY - rect.top;
+272	      titleRef.current.style.setProperty('--mx', `${mx}px`);
+273	      titleRef.current.style.setProperty('--my', `${my}px`);
+274	    }
+275	
+276	    // Measure speed and adapt trail density
+277	    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+278	    const last = lastMoveRef.current;
+279	    if (last) {
+280	      const dx = e.clientX - last.x;
+281	      const dy = e.clientY - last.y;
+282	      const dt = Math.max(1, now - last.t);
+283	      const speed = Math.hypot(dx, dy) / dt; // px per ms
+284	      const g = 0.18; // smoothing gain
+285	      speedEmaRef.current = speedEmaRef.current === 0 ? speed : speedEmaRef.current + g * (speed - speedEmaRef.current);
+286	
+287	      // Map speed to desired count (0.05..2.0 px/ms -> MIN..MAX)
+288	      const s0 = 0.05;
+289	      const s1 = 2.0;
+290	      const s = Math.min(Math.max(speedEmaRef.current, s0), s1);
+291	      const k = (s - s0) / (s1 - s0); // 0..1
+292	      const desired = Math.round(MIN_TRAIL + k * (MAX_TRAIL - MIN_TRAIL));
+293	
+294	      // Throttle updates and avoid tiny oscillations
+295	      if (Math.abs(desired - trailCountRef.current) >= 2 && now - lastCountUpdateRef.current > 80) {
+296	        const currLen = trailPositions.current.length;
+297	        if (desired > currLen) {
+298	          const addN = desired - currLen;
+299	          const px = posRef.current.x;
+300	          const py = posRef.current.y;
+301	          trailPositions.current = trailPositions.current.concat(
+302	            Array.from({ length: addN }, () => ({ x: px, y: py }))
+303	          );
+304	        } else if (desired < currLen) {
+305	          trailPositions.current = trailPositions.current.slice(0, desired);
+306	        }
+307	        trailCountRef.current = desired;
+308	        setTrailCount(desired);
+309	        lastCountUpdateRef.current = now;
+310	      }
+311	    }
+312	    lastMoveRef.current = { x: e.clientX, y: e.clientY, t: now };
+313	  };
+314	
+315	  const handleEnter = () => {
+316	    setGlowSpeed('fast');
+317	    setIsHover(true);
+318	    // Immediately hide the trail on hover
+319	    trailVisibleRef.current = false;
+320	    if (titleRef.current) {
+321	      const rect = titleRef.current.getBoundingClientRect();
+322	      const cx = rect.left + rect.width / 2;
+323	      const cy = rect.top + rect.height / 2;
+324	      setPos({ x: cx, y: cy });
+325	      setPhase('merging');
+326	    }
+327	  };
+328	
+329	  const handleLeave = (e) => {
+330	    setGlowSpeed('slow');
+331	    setIsHover(false);
+332	    // Keep the trail hidden until the next mouse move
+333	    trailVisibleRef.current = false;
+334	    if (!titleRef.current || !e) {
+335	      setPhase('free');
+336	      if (e) setPos({ x: e.clientX, y: e.clientY });
+337	      return;
+338	    }
+339	
+340	    const rect = titleRef.current.getBoundingClientRect();
+341	    const cx = rect.left + rect.width / 2;
+342	    const cy = rect.top + rect.height / 2;
+343	    const exitPoint = computeExitPoint(rect, cx, cy, e.clientX, e.clientY);
+344	
+345	    // 1) Reappear at the edge near the pointer, slightly small
+346	    setPhase('burst');
+347	    setPos(exitPoint);
+348	
+349	    // 2) On next frame, animate to the actual pointer position and return to free state
+350	    requestAnimationFrame(() => {
+351	      setPos({ x: e.clientX, y: e.clientY });
+352	      setPhase('free');
+353	    });
+354	  };
+355	
+356	  const sphereClass = `cursor-sphere${phase === 'merging' ? ' merge' : ''}`;
+357	  const titleClass = `glow-title ${glowSpeed}${isHover ? ' hovering' : ''}`;
+358	
+359	  const scale = phase === 'merging' ? 0.01 : phase === 'burst' ? 0.3 : 1;
+360	  const sphereStyle = {
+361	    transform: `translate3d(${pos.x - 10}px, ${pos.y - 10}px, 0) scale(${scale})`,
+362	  };
+363	
+364	  const startRouteTransition = (dir) => {
+365	    // During transition, show the overlay stack and animate
+366	    setTransitionDir(dir);
+367	    setIsTransitioning(true);
+368	    // allow next tick so initial transform applies before activating
+369	    requestAnimationFrame(() => setTransitionActive(true));
+370	    // Disable scroll lock during transition
+371	    scrollLockedRef.current = false;
+372	    document.documentElement.style.overflow = '';
+373	    document.body.style.overflow = '';
+374	  };
+375	
+376	  const handleGoNext = () => {
+377	    setShowScrollButton(false);
+378	    startRouteTransition('forward');
+379	  };
+380	
+381	  const handleGoBack = () => {
+382	    startRouteTransition('back');
+383	  };
+384	
+385	  // Helper components used in normal render and transition layer
+386	  const HeroContent = (
+387	    <section className="app-fullscreen hero">
+388	      <h1
+389	        ref={titleRef}
+390	        className={titleClass}
+391	        onMouseEnter={handleEnter}
+392	        onMouseLeave={handleLeave}
+393	      >
+394	        GRAPHIC DESIGNER<br />
+395	        PORTFOLIO
+396	      </h1>
+397	    </section>
+398	  );
+399	
+400	  // Static version for transition overlay (no refs or handlers)
+401	  const HeroStatic = (
+402	    <section className="app-fullscreen hero">
+403	      <h1 className="glow-title">
+404	        GRAPHIC DESIGNER<br />
+405	        PORTFOLIO
+406	      </h1>
+407	    </section>
+408	  );
+409	
+410	  const NextPage = (
+411	    <section className="app-fullscreen next-page">
+412	      <button type="button" className="back-button" onClick={handleGoBack}>
+413	        ?댁쟾 ?섏씠吏濡??뚯븘媛湲?      </button>
+414	      <div className="index-page" role="region" aria-label="Project index">
+415	        <h2 className="index-title">INDEX</h2>
+416	        <nav className="flow-menu" aria-label="Projects">
+417	          <button className="flow-item" type="button">Project 01</button>
+418	          <button className="flow-item" type="button">Project 02</button>
+419	          <button className="flow-item" type="button">Project 03</button>
+420	          <button className="flow-item" type="button">Project 04</button>
+421	          <button className="flow-item" type="button">Project 05</button>
+422	        </nav>
+423	      </div>
+424	    </section>
+425	  );
+426	
+427	  // Root with route class for cursor behavior
+428	  const rootClass = `app-root ${route === '/' ? 'home' : 'next'}`;
+429	
+430	  return (
+431	    <div
+432	      className={rootClass}
+433	      ref={rootRef}
+434	      onMouseMove={route === '/' ? handleMove : undefined}
+435	    >
+436	      {route === '/' && (
+437	        <>
+438	          {/* Trailing ghosts (fixed) */}
+439	          {Array.from({ length: trailCount }).map((_, i) => (
+440	            <div
+441	              key={i}
+442	              className="cursor-trail"
+443	              ref={(el) => (trailRefs.current[i] = el)}
+444	            />
+445	          ))}
+446	          {/* Main cursor sphere (fixed) */}
+447	          <div className={sphereClass} style={sphereStyle} />
+448	        </>
+449	      )}
+450	
+451	      {/* Route content */}
+452	      {route === '/' ? (
+453	        <>
+454	          {HeroContent}
+455	          {showScrollButton && (
+456	            <button
+457	              type="button"
+458	              className="scroll-button"
+459	              aria-label="Go to next page"
+460	              onClick={handleGoNext}
+461	            >
+462	              <svg className="arrow-v" width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
+463	                <path d="M12 20 L28 36 L44 20" fill="none" strokeWidth="2" strokeLinecap="round" />
+464	              </svg>
+465	            </button>
+466	          )}
+467	        </>
+468	      ) : (
+469	        NextPage
+470	      )}
+471	
+472	      {/* Transition overlay simulating scroll between pages */}
+473	      {isTransitioning && (
+474	        <div className="route-layer" aria-hidden="true">
+475	          <div
+476	            className={`route-stack ${transitionDir} ${transitionActive ? 'active' : ''}`}
+477	            onTransitionEnd={() => {
+478	              // finalize route when animation completes
+479	              const target = transitionDir === 'forward' ? '/next' : '/';
+480	              if (window.location.pathname !== target) {
+481	                window.history.pushState({}, '', target);
+482	              }
+483	              setRoute(target);
+484	              setTransitionActive(false);
+485	              setIsTransitioning(false);
+486	              // Reset/enable home-only states
+487	              if (target === '/') {
+488	                setShowScrollButton(true);
+489	                scrollLockedRef.current = true;
+490	                document.documentElement.style.overflow = 'hidden';
+491	                document.body.style.overflow = 'hidden';
+492	              } else {
+493	                scrollLockedRef.current = false;
+494	                document.documentElement.style.overflow = '';
+495	                document.body.style.overflow = '';
+496	              }
+497	            }}
+498	          >
+499	            {/* Top: hero (static), Bottom: next page layout */}
+500	            <div className="route-page">{HeroStatic}</div>
+501	            <div className="route-page">{NextPage}</div>
+502	          </div>
+503	        </div>
+504	      )}
+505	    </div>
+506	  );
+507	}
+508	
+509	export default App;
